@@ -1,0 +1,8 @@
+services:
+  web:
+    build: .
+    image: lautreterreliberee-web
+    restart: unless-stopped
+    ports:
+      # Exposé uniquement en local : Apache fait le reverse proxy HTTPS
+      - "127.0.0.1:${WEB_PORT:-3000}:3000"
