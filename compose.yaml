@@ -1,8 +1,53 @@
+# Production : le site (Nuxt), Strapi et sa base de données Postgres.
+# Seuls le site et Strapi sont publiés, et uniquement sur 127.0.0.1 : Apache fait le reverse proxy HTTPS.
+# Les variables viennent du fichier .env (voir .env.example).
+
 services:
-  web:
-    build: .
-    image: lautreterreliberee-web
+  db:
+    image: postgres:16-alpine
     restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DATABASE_NAME:-strapi}
+      POSTGRES_USER: ${DATABASE_USERNAME:-strapi}
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?DATABASE_PASSWORD doit être défini dans .env}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  cms:
+    build: ./cms
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      DATABASE_CLIENT: postgres
+      DATABASE_HOST: db
+      DATABASE_PORT: 5432
+      HOST: 0.0.0.0
+      PORT: 1337
+      IS_PROXIED: "true"
     ports:
-      # Exposé uniquement en local : Apache fait le reverse proxy HTTPS
+      - "127.0.0.1:${CMS_PORT:-1337}:1337"
+    volumes:
+      - uploads:/opt/app/public/uploads
+
+  web:
+    build: ./web
+    restart: unless-stopped
+    depends_on:
+      - cms
+    environment:
+      NUXT_STRAPI_URL: http://cms:1337
+      NUXT_STRAPI_TOKEN: ${STRAPI_READ_TOKEN:-}
+    ports:
       - "127.0.0.1:${WEB_PORT:-3000}:3000"
+
+volumes:
+  db-data:
+  uploads:
