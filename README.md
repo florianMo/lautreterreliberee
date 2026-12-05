@@ -30,6 +30,10 @@ npm run dev
 
 Au premier démarrage de Strapi, l'interface demande de créer le compte administrateur. Le jeton en lecture seule se crée dans *Réglages → Jetons d'API*.
 
+## Pour les éditeurs
+
+Le contenu se modifie dans l'administration, sans toucher au code : voir le [mode d'emploi](docs/guide-editeur.md) (connexion, événements, images, publication).
+
 ## Déployer
 
 Voir [DEPLOY.md](DEPLOY.md) : installation sur un serveur, reverse proxy HTTPS, mises à jour et retour arrière.
