@@ -35,6 +35,15 @@ const config = ({ env }: Core.Config.Shared.ConfigParams): Core.Config.Plugin =>
   // Éditeur de texte riche (TipTap, licence MIT). Le préréglage « association » est celui utilisé par les schémas.
   'tiptap-editor': {
     config: {
+      theme: {
+        // Aperçu de la règle d'affichage du site : des images redimensionnées placées à la suite forment une grille de 2 colonnes.
+        css: `
+          .ProseMirror { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1rem; }
+          .ProseMirror > * { grid-column: 1 / -1; }
+          .ProseMirror > .node-image:has(img[style*=" width: "]):has(+ .node-image),
+          .ProseMirror > .node-image:has(img[style*=" width: "]) + .node-image:has(img[style*=" width: "]) { grid-column: auto; }
+        `,
+      },
       presets: {
         association: {
           bold: true,

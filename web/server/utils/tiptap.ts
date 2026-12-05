@@ -59,9 +59,10 @@ export function docToHtml(contenu: unknown): string {
     if (href.startsWith('/') || href.startsWith('#')) return `<a href="${href}">`
     return `<a${attrs.replace(/\s+rel="[^"]*"/, ' rel="noopener noreferrer"')}>`
   })
-  // Plusieurs images centrées consécutives, toutes avec légende, s'affichent en grille (2 colonnes sur grand écran)
-  const figureLegendee = '<figure class="image image-center">(?:(?!</figure>)[\\s\\S])*?<figcaption>[\\s\\S]*?</figcaption></figure>'
-  html = html.replace(new RegExp(`(?:${figureLegendee}){2,}`, 'g'), (groupe) => `<div class="images-grille">${groupe}</div>`)
+  // Plusieurs images redimensionnées (largeur fixée dans l'éditeur) placées à la suite s'affichent en grille (2 colonnes).
+  // Les images laissées à leur taille d'origine restent empilées. Même règle dans l'éditeur (cms/config/plugins.ts).
+  const figureCalibree = '<figure class="image image-center"><img [^>]*?width="\\d+"[^>]*?>(?:<figcaption>[^<]*</figcaption>)?</figure>'
+  html = html.replace(new RegExp(`(?:${figureCalibree}){2,}`, 'g'), (groupe) => `<div class="images-grille">${groupe}</div>`)
   // Ancres sur les titres (sommaire, liens internes), sans doublon
   const vus = new Map<string, number>()
   html = html.replace(/<(h[23])>([\s\S]*?)<\/\1>/g, (_, tag: string, inner: string) => {
