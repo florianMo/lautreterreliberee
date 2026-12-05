@@ -21,8 +21,8 @@ La structure des contenus (champs, types) est définie dans `src/api/*/content-t
 1. *Content Manager → Événement → Create new entry*.
 2. **titre** : s'affiche dans le bandeau noir (par exemple « Conférence de Rémi Luglia »).
 3. **contenu** : le texte de l'événement. Par convention, dans cet ordre :
-   - un **Titre** avec la date (« Samedi 11 octobre 2025, Luynes ») : grand titre noir ;
-   - un **Sous-titre** avec l'intitulé précis (en rouge) ;
+   - un **Titre** (« Heading 2 » dans l'éditeur) avec la date (« Samedi 11 octobre 2025, Luynes ») : grand titre noir ;
+   - un **Sous-titre** (« Heading 3 ») avec l'intitulé précis (en rouge) ;
    - la ligne d'horaire et de lieu **en gras seul** (« 19h - Halle de Luynes ») : elle s'affiche en rouge ;
    - le texte de présentation, éventuellement en italique, puis les paragraphes suivants.
 4. **Publish**.
@@ -31,7 +31,9 @@ Les événements sont classés par date de création, du plus récent au plus an
 
 ### Mise en forme du texte
 
-La barre d'outils propose : **Titre** et **Sous-titre**, gras, italique, liste à puces, liste numérotée, citation, lien, image. Le style (polices, couleurs, tailles) est géré par le site, pas par l'éditeur.
+Pour un guide pas à pas destiné aux éditeurs, voir [docs/guide-editeur.md](../docs/guide-editeur.md).
+
+La barre d'outils propose : **Titre** et **Sous-titre** (« Heading 2 » et « Heading 3 »), gras, italique, liste à puces, liste numérotée, citation, lien, image. Le style (polices, couleurs, tailles) est géré par le site, pas par l'éditeur.
 
 - Pour un lien vers un **PDF**, ajoute-le seul dans son paragraphe : il est centré, comme « Version PDF » sur la page de l'association. Téléverse d'abord le PDF dans la médiathèque, puis lie-le.
 - Un paragraphe qui ne contient qu'un lien vers un fichier **MP3** s'affiche comme un lecteur audio.
