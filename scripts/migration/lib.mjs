@@ -76,6 +76,19 @@ const EXTENSIONS = [StarterKit.configure({ heading: { levels: [2, 3] } }), Strap
 export const toDoc = (html) => JSON.stringify(generateJSON(html, EXTENSIONS));
 
 export const strip = (s) => s.replace(/<br\s*\/?>/g, ' ').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+// Ancre d'un titre : identique à celle calculée par le site (web/server/utils/tiptap.ts)
+export const slugify = (s) =>
+  s
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/[œŒ]/g, 'oe')
+    .replace(/[æÆ]/g, 'ae')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+
 export const esc = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 
 // --- date d'ajout d'un fichier dans l'historique Git (premier commit qui l'a ajouté)

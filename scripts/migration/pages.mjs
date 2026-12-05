@@ -9,7 +9,7 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import {
-  ROOT, DRY, RESET, APPLY_DATES, api, upload, uploadedCount, toDoc, strip, gitFileDate, sqlDates, applySql, resetCollection,
+  ROOT, DRY, RESET, APPLY_DATES, api, upload, uploadedCount, toDoc, strip, slugify, gitFileDate, sqlDates, applySql, resetCollection,
 } from './lib.mjs';
 
 const ROUTES = 'src/routes/(app)';
@@ -68,6 +68,25 @@ async function convertPage(src) {
     throw new Error(`Source d'image inconnue : ${v}`);
   };
 
+  // --- ancres : les titres de l'éditeur n'ont pas d'identifiant ; le site en calcule un à partir du texte.
+  // Les liens internes (#essentiel…) sont donc réécrits vers l'ancre calculée du titre qu'ils visent.
+  const ancres = {};
+  const vus = new Map();
+  for (const m of h.matchAll(/<(h[2-4])\b([^>]*)>([\s\S]*?)<\/\1>/g)) {
+    // même calcul que le site (web/server/utils/tiptap.ts) : ancre du texte, suffixe -2, -3… en cas de doublon
+    const base = slugify(strip(m[3])) || 'section';
+    const n = (vus.get(base) ?? 0) + 1;
+    vus.set(base, n);
+    const id = m[2].match(/\bid="([^"]+)"/)?.[1];
+    if (id) ancres[id] = n > 1 ? `${base}-${n}` : base;
+  }
+
+  // --- sommaire (colonne de liens) -> liste à puces
+  h = h.replace(/<div class="menu-bibliographie">([\s\S]*?)<\/div>/g, (_, inner) =>
+    `<ul>${[...inner.matchAll(/<a\b[\s\S]*?<\/a>/g)].map((a) => `<li><p>${a[0]}</p></li>`).join('')}</ul>`);
+  // un lien seul dans un bloc (div) devient son propre paragraphe
+  h = h.replace(/<div\b[^>]*>\s*(<a\b(?:(?!<\/a>)[\s\S])*<\/a>)\s*<\/div>/g, '<p>$1</p>');
+
   // --- références bibliographiques (composant Entry) -> éléments de liste
   h = h.replace(/<Entry\b([\s\S]*?)\/>/g, (_, raw) => {
     const a = parseAttrs(raw);
@@ -93,14 +112,21 @@ async function convertPage(src) {
   h = h.replace(/<audio\b[^>]*\bsrc=\{?['"]([^'"]+)['"]\}?[^>]*><\/audio>/g, (_, p) => `<p><a href="@@FILE:${staticPath(p)}@@">Écouter l'enregistrement audio</a></p>`);
 
   // --- figures avec légende, puis images
+  const hq = [];
+  let lastHq = null;
   h = h.replace(/<figure\b[^>]*>\s*<img\b([^>]*?)\/?>\s*(?:<figcaption\b[^>]*>([\s\S]*?)<\/figcaption>)?\s*<\/figure>/g, (_, raw, cap) => {
     const a = parseAttrs(raw);
     const caption = cap ? strip(cap).replace(/\s*-\s*Haute qualité$/, '') : '';
     // lien « Haute qualité » de la légende : conservé sous forme de paragraphe sous l'image
     const hq = cap?.match(/href="\{(\w+)\}"|href=\{(\w+)\}/);
     const hqVar = hq?.[1] ?? hq?.[2];
-    const hqLink = hqVar && assets[hqVar] ? `<p><a href="@@FILE:${assets[hqVar]}@@">${caption} : version haute qualité</a></p>` : '';
-    return addImage({ file: resolveSrc(a), alt: a.alt ?? '', align: 'center', caption }) + hqLink;
+    // cartes avec lien « Haute qualité » : empilées à 700 px, liens regroupés sous la dernière carte
+    if (hqVar && assets[hqVar]) {
+      hq.push({ caption, file: assets[hqVar] });
+      lastHq = addImage({ file: resolveSrc(a), alt: a.alt ?? '', align: 'center', width: 700, caption });
+      return lastHq;
+    }
+    return addImage({ file: resolveSrc(a), alt: a.alt ?? '', align: 'center', caption });
   });
   h = h.replace(/<img\b([^>]*?)\/?>/g, (_, raw) => {
     const a = parseAttrs(raw);
@@ -108,6 +134,10 @@ async function convertPage(src) {
     const align = /\bfloat-right\b/.test(cls) ? 'right' : /\bfloat-left\b/.test(cls) ? 'left' : 'center';
     return addImage({ file: resolveSrc(a), alt: a.alt ?? '', align, width: align === 'center' ? null : sizeFromClass(cls) });
   });
+  if (lastHq) {
+    const liens = hq.map((x) => `<a href="@@FILE:${x.file}@@">${x.caption.toLowerCase()}</a>`).join(', ');
+    h = h.replace(lastHq, `${lastHq}<p>Versions haute qualité : ${liens}.</p>`);
+  }
   h = h.replace(/<a\b[^>]*>\s*(@@IMG\d+@@)\s*<\/a>/g, '$1'); // TipTap ne gère pas un lien autour d'une image
   h = h.replace(/(<p\b[^>]*>)\s*(@@IMG\d+@@)/g, '$2$1'); // image sortie du paragraphe
 
@@ -140,6 +170,10 @@ async function convertPage(src) {
       href = `@@FILE:${assets[varName]}@@`;
     }
     if (!href) throw new Error(`Lien sans href : ${raw}`);
+    if (href.startsWith('#')) {
+      if (!ancres[href.slice(1)]) throw new Error(`Ancre inconnue : ${href}`);
+      return `<a href="#${ancres[href.slice(1)]}">`;
+    }
     if (!/^(https?:|tel:|mailto:|\/|@@)/.test(href)) href = `/${href}`;
     href = fixAmp(href);
     return /^https?:/.test(href) || href.startsWith('@@') ? `<a href="${href}" target="_blank" rel="noopener noreferrer">` : `<a href="${href}">`;
