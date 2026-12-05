@@ -1,60 +1,35 @@
 # Déploiement
 
-Le site est une application SvelteKit construite avec `@sveltejs/adapter-node` : après `npm run build`, elle se lance avec `node build/index.js`. En production, on place généralement devant elle un reverse proxy HTTPS (Apache ou nginx).
+Le site est une application SvelteKit construite avec `@sveltejs/adapter-node`, empaquetée dans une image Docker. Le `Dockerfile` construit l'application (`npm run build`) puis ne conserve dans l'image finale que le dossier `build/` et les dépendances d'exécution. En production, un reverse proxy HTTPS (Apache ou nginx) se place devant le conteneur.
 
 > Ce dépôt est public : n'y consigne ni identifiants, ni adresses ou noms de machines, ni détails d'infrastructure. Garde ces informations dans un endroit privé.
 
 ## Prérequis
 
-- Node.js 22.17 ou plus récent (testé avec Node 22 et 24), npm
-- Un gestionnaire de processus, par exemple [PM2](https://pm2.keymetrics.io/)
+- Docker avec le plugin Compose
 - Un reverse proxy HTTPS
 
-Utilise un utilisateur système dédié, non privilégié, pour faire tourner l'application, et place les sources hors du dossier servi par défaut par le serveur web.
+## Configuration
 
-## Variables d'environnement
-
-| Variable | Rôle | Valeur conseillée |
+| Variable | Rôle | Valeur par défaut |
 |---|---|---|
-| `HOST` | Interface d'écoute | `127.0.0.1` (le reverse proxy est sur la même machine) |
-| `PORT` | Port d'écoute | `3000` |
-| `NODE_ENV` | Mode | `production` |
+| `WEB_PORT` | Port local sur lequel le conteneur est publié | `3000` |
+
+Le conteneur n'est publié que sur `127.0.0.1` : seul le reverse proxy, installé sur la même machine, peut l'atteindre. Il écoute en interne sur le port `3000` (`HOST=0.0.0.0`, `PORT=3000`, `NODE_ENV=production` sont définis dans l'image).
 
 Le site n'a pas de formulaire ni de secret : aucun fichier `.env` n'est nécessaire.
 
 ## Installer et lancer
 
-```bash
-git clone <adresse du dépôt> <dossier>
-cd <dossier>
-npm ci
-npm run build
-```
-
-Avec PM2, un fichier `ecosystem.config.cjs` à la racine :
-
-```js
-module.exports = {
-  apps: [{
-    name: 'lautreterreliberee',
-    script: 'build/index.js',
-    cwd: '/chemin/vers/le/dossier',
-    env: {
-      NODE_ENV: 'production',
-      HOST: '127.0.0.1',
-      PORT: 3000
-    }
-  }]
-}
-```
+Depuis la racine du dépôt (ou d'une copie des sources) :
 
 ```bash
-pm2 start ecosystem.config.cjs
-pm2 save
-pm2 startup systemd -u <utilisateur> --hp <home de l'utilisateur>   # puis exécuter en root la commande affichée
+docker compose up -d --build
 ```
 
-Vérification locale : `curl -I http://127.0.0.1:3000/` doit répondre `200`.
+Le conteneur redémarre automatiquement (`restart: unless-stopped`) tant que Docker est lancé au démarrage de la machine.
+
+Vérification locale : `curl -I http://127.0.0.1:3000/` doit répondre `200`, et `docker compose ps` doit indiquer `healthy`.
 
 ## Reverse proxy (exemple Apache)
 
@@ -79,23 +54,32 @@ Ajoute un vhost sur le port 80 qui redirige vers HTTPS. Active le vhost HTTPS se
 
 ## Mettre à jour le site
 
-Depuis la racine du dépôt, avec l'utilisateur qui fait tourner l'application :
+Récupère les nouvelles sources (`git pull --ff-only`, ou copie des fichiers), puis reconstruis l'image et relance le conteneur :
 
 ```bash
-git pull --ff-only
-npm ci
-npm run build
-pm2 restart lautreterreliberee
+docker compose up -d --build
 ```
 
-`npm ci` est indispensable à chaque mise à jour : les dépendances d'exécution (`svelte-awesome`) sont lues depuis `node_modules`, et le build a besoin des dépendances de développement. Une courte interruption est possible pendant l'installation.
+Le build a lieu sur la machine où la commande est lancée. Compose remplace le conteneur une fois la nouvelle image prête : la coupure se limite à quelques secondes.
 
-Ces commandes se regroupent facilement dans un petit script propre au serveur, à ranger hors du dépôt.
+Pour libérer l'espace des anciennes images après plusieurs mises à jour :
+
+```bash
+docker image prune
+```
 
 ## Retour arrière
 
 ```bash
 git log --oneline -5                  # repérer le commit à restaurer
 git checkout <commit>
-npm ci && npm run build && pm2 restart lautreterreliberee
+docker compose up -d --build
+```
+
+## Logs et dépannage
+
+```bash
+docker compose logs -f web            # suivre les logs
+docker compose ps                     # état et santé du conteneur
+docker compose restart web            # redémarrer sans reconstruire
 ```
