@@ -105,13 +105,43 @@ Pour libérer l'espace des anciennes images après plusieurs mises à jour : `do
 
 > N'utilise pas `docker system prune` ni `docker volume prune` sur un serveur qui héberge d'autres conteneurs : ils suppriment aussi des données qui ne concernent pas ce site. Et n'utilise jamais `docker compose down -v` ici : l'option `-v` supprime la base de données et les médias.
 
+## Envoi de courriels (mot de passe oublié, invitations)
+
+Strapi envoie des courriels par un serveur SMTP, configuré uniquement par des variables de `.env` : aucun identifiant n'est dans le dépôt. Sans `SMTP_HOST`, Strapi n'envoie rien : l'écran « mot de passe oublié » ne fonctionne pas et l'invitation d'un éditeur affiche un lien à lui transmettre à la main.
+
+Variables à ajouter dans `.env` (exemple pour Infomaniak) :
+
+| Variable | Valeur |
+|---|---|
+| `SMTP_HOST` | `mail.infomaniak.com` |
+| `SMTP_PORT` | `587` (STARTTLS, recommandé) ou `465` (SSL/TLS) |
+| `SMTP_SECURE` | `false` avec le port 587, `true` avec le port 465 |
+| `SMTP_USERNAME` | l'adresse mail **complète** de la boîte |
+| `SMTP_PASSWORD` | le mot de passe de cette boîte |
+| `EMAIL_FROM` | l'adresse d'expédition : celle de la boîte ou un de ses alias |
+| `EMAIL_REPLY_TO` | facultatif : adresse qui reçoit les réponses |
+
+Édite le fichier **sur le serveur** (le mot de passe ne doit pas passer par Git ni par une messagerie), puis recrée Strapi pour qu'il relise `.env` :
+
+```bash
+cd /srv/atl
+nano .env                    # ajouter les variables ci-dessus, enregistrer
+docker compose up -d         # recrée Strapi avec la nouvelle configuration
+```
+
+Pour vérifier, sur l'écran de connexion de l'administration, utilise « Forgot your password? » avec ton adresse : tu dois recevoir le message. Si rien n'arrive, regarde `docker compose logs --tail 50 cms` : une erreur d'authentification (535) indique un mauvais identifiant ou mot de passe ; une erreur de connexion indique un mauvais serveur ou port.
+
+L'adresse d'expédition doit être autorisée par le fournisseur à envoyer pour le domaine, sinon les messages risquent d'arriver en courrier indésirable.
+
 ## Le contenu et le cache
 
 Le site garde en cache le contenu pendant une minute. Une modification publiée dans l'administration apparaît donc au plus une minute plus tard. Si Strapi est indisponible, le site continue de servir la dernière version en cache des pages **déjà consultées** (jusqu'à 24 heures) ; une page jamais consultée depuis le démarrage du site répond alors « Contenu momentanément indisponible » (erreur 502). Ce cache est en mémoire : il est perdu quand le conteneur du site redémarre.
 
 ## Sauvegarde
 
-Voir la section « Sauvegarde quotidienne » du [README](README.md) pour la programmer. Ce qu'il faut sauvegarder : la base Postgres, le volume des médias (`uploads`) et le fichier `.env` (à conserver en lieu sûr, hors du serveur : sans lui, les jetons et les sessions de l'administration doivent être recréés).
+Voir la section « Sauvegarde quotidienne » du [README](README.md) pour la programmer. Ce qu'il faut sauvegarder : la base Postgres, le volume des médias (`uploads`) et le fichier `.env`.
+
+> Le script `scripts/backup.sh` sauvegarde la base et les médias, **mais pas le fichier `.env`**, qui contient les secrets et n'est pas dans Git. Garde-en une copie dans un gestionnaire de mots de passe, hors du serveur : sans lui, il faut régénérer tous les secrets, recréer le jeton du site, et les éditeurs doivent se reconnecter.
 
 ## Restaurer une sauvegarde
 

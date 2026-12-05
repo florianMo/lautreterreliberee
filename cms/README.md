@@ -58,4 +58,6 @@ Le projet est configuré par `config/` : `plugins.ts` (éditeur de texte et son 
 
 Éditeur de texte : plugin [TipTap pour Strapi](https://market.strapi.io/plugins/@notum-cz-strapi-plugin-tiptap-editor) (licence MIT). Le contenu est stocké en JSON TipTap ; le site le convertit en HTML (`web/server/utils/tiptap.ts`).
 
+Courriels : le fournisseur SMTP (`@strapi/provider-email-nodemailer`) n'est actif que si `SMTP_HOST` est défini dans `.env` (voir « Envoi de courriels » dans [DEPLOY.md](../DEPLOY.md)). En local, un faux serveur SMTP comme [Mailpit](https://mailpit.axllent.org/) permet de tester sans rien envoyer.
+
 Les modifications du schéma ou de `config/` demandent de reconstruire l'image : `docker compose up -d --build`.
