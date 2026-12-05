@@ -89,6 +89,29 @@
     margin-top: 0.25rem;
   }
 
+  // Grille d'images (images consécutives avec légende) : 2 colonnes, 1 sur petit écran
+  .images-grille {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1rem;
+
+    @media (min-width: 640px) {
+      grid-template-columns: repeat(2, 1fr);
+    }
+
+    @apply my-4;
+
+    figure.image {
+      @apply m-0;
+      width: auto;
+      float: none;
+
+      img {
+        width: 100%;
+      }
+    }
+  }
+
   // Sur petit écran, les images flottantes passent en pleine largeur
   @media (max-width: 640px) {
     figure.image-left,
