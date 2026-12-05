@@ -21,11 +21,15 @@ Le site n'a pas de formulaire ni de secret : aucun fichier `.env` n'est nécessa
 
 ## Installer et lancer
 
-Depuis la racine du dépôt (ou d'une copie des sources) :
+Sur le serveur, clone le dépôt dans un dossier dédié, puis construis et lance le conteneur :
 
 ```bash
+git clone https://github.com/florianMo/lautreterreliberee.git <dossier>
+cd <dossier>
 docker compose up -d --build
 ```
+
+Le dépôt est public : le clone ne demande aucun identifiant. L'utilisateur qui lance ces commandes doit pouvoir utiliser Docker (appartenir au groupe `docker`) et être propriétaire du dossier.
 
 Le conteneur redémarre automatiquement (`restart: unless-stopped`) tant que Docker est lancé au démarrage de la machine.
 
@@ -52,15 +56,37 @@ Modules nécessaires : `proxy`, `proxy_http`, `ssl`, `rewrite`, `headers`.
 
 Ajoute un vhost sur le port 80 qui redirige vers HTTPS. Active le vhost HTTPS seulement après l'obtention du certificat.
 
+## Publier une modification
+
+Le déploiement se fait en deux temps : le code passe par GitHub, puis le serveur le récupère.
+
+1. **Sur ta machine** : travaille sur une branche, vérifie avec `npm run check` et `npm run build`, puis ouvre une pull request vers `main` et fusionne-la.
+2. **Sur le serveur** : mets à jour le site avec la commande ci-dessous.
+
 ## Mettre à jour le site
 
-Récupère les nouvelles sources (`git pull --ff-only`, ou copie des fichiers), puis reconstruis l'image et relance le conteneur :
+Sur le serveur, depuis le dossier du dépôt :
 
 ```bash
+git pull --ff-only
 docker compose up -d --build
 ```
 
-Le build a lieu sur la machine où la commande est lancée. Compose remplace le conteneur une fois la nouvelle image prête : la coupure se limite à quelques secondes.
+Ou en une seule ligne :
+
+```bash
+cd <dossier> && git pull --ff-only && docker compose up -d --build
+```
+
+- `git pull --ff-only` refuse la mise à jour si l'historique local a divergé de GitHub, au lieu de créer un commit de fusion. Si elle échoue, ne modifie pas les fichiers à la main sur le serveur : repère la différence avec `git status`.
+- `docker compose up -d --build` reconstruit l'image sur le serveur puis remplace le conteneur. Le site reste servi par l'ancienne version pendant le build, et la coupure se limite à quelques secondes au remplacement. Si rien n'a changé, Compose ne recrée pas le conteneur.
+
+Vérifie ensuite que le site répond :
+
+```bash
+docker compose ps                     # le conteneur doit être « healthy »
+curl -I http://127.0.0.1:3000/        # doit répondre 200
+```
 
 Pour libérer l'espace des anciennes images après plusieurs mises à jour :
 
@@ -68,11 +94,23 @@ Pour libérer l'espace des anciennes images après plusieurs mises à jour :
 docker image prune
 ```
 
+> N'utilise pas `docker system prune` ni `docker volume prune` sur un serveur qui héberge d'autres conteneurs : ils suppriment aussi des données qui ne concernent pas ce site.
+
 ## Retour arrière
+
+Pour revenir à une version précédente du site :
 
 ```bash
 git log --oneline -5                  # repérer le commit à restaurer
 git checkout <commit>
+docker compose up -d --build
+```
+
+Pour revenir ensuite à la dernière version :
+
+```bash
+git switch main
+git pull --ff-only
 docker compose up -d --build
 ```
 
