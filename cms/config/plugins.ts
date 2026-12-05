@@ -32,6 +32,28 @@ const config = ({ env }: Core.Config.Shared.ConfigParams): Core.Config.Plugin =>
       },
     },
   },
+  // Envoi de courriels (mot de passe oublié, invitations des éditeurs) par un serveur SMTP.
+  // Actif seulement si SMTP_HOST est défini dans .env ; sinon Strapi garde son fournisseur par défaut (qui ne peut pas envoyer).
+  ...(env('SMTP_HOST')
+    ? {
+        email: {
+          config: {
+            provider: 'nodemailer',
+            providerOptions: {
+              host: env('SMTP_HOST'),
+              port: env.int('SMTP_PORT', 587),
+              // true pour le port 465 (SSL/TLS) ; false pour 587 (STARTTLS, négocié automatiquement)
+              secure: env.bool('SMTP_SECURE', false),
+              auth: { user: env('SMTP_USERNAME'), pass: env('SMTP_PASSWORD') },
+            },
+            settings: {
+              defaultFrom: env('EMAIL_FROM', env('SMTP_USERNAME')),
+              defaultReplyTo: env('EMAIL_REPLY_TO', env('EMAIL_FROM', env('SMTP_USERNAME'))),
+            },
+          },
+        },
+      }
+    : {}),
   // Éditeur de texte riche (TipTap, licence MIT). Le préréglage « association » est celui utilisé par les schémas.
   'tiptap-editor': {
     config: {
