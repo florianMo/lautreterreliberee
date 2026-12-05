@@ -1,0 +1,11 @@
+{
+  "name": "migration-contenu",
+  "private": true,
+  "type": "module",
+  "description": "Scripts ponctuels d'import du contenu Svelte vers Strapi (non utilisés par le site)",
+  "dependencies": {
+    "@tiptap/extension-image": "^3.0.0",
+    "@tiptap/html": "^3.0.0",
+    "@tiptap/starter-kit": "^3.0.0"
+  }
+}
