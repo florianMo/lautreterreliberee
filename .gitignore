@@ -1,8 +1,5 @@
-/node_modules
-/.svelte-kit
-/build
+node_modules/
 .env
 .env.*
 !.env.example
 .DS_Store
-scripts/migration/node_modules
