@@ -8,7 +8,7 @@ balade sonore sont du code.
 
 - `server/api/*` : routes serveur qui interrogent Strapi avec un **jeton en lecture seule** (jamais envoyé au navigateur),
   convertissent le contenu TipTap (JSON) en HTML et le mettent en cache une minute. Si Strapi est indisponible, la dernière
-  version en cache reste servie.
+  version en cache reste servie pour les pages déjà consultées (cache en mémoire, perdu au redémarrage).
 - `server/routes/uploads/*` : les médias restent chez Strapi mais sont servis sous le domaine du site.
 - `app/pages/[...slug].vue` : pages de texte. Les adresses historiques sont conservées (la plupart à la racine ; deux sous `/bibliographie/` et `/conferences/`).
 - `app/assets/css/contenu.scss` : mise en forme du contenu saisi dans Strapi (titres, images alignées, citations…).

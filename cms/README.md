@@ -1,61 +1,61 @@
-# 🚀 Getting started with Strapi
+# Administration du contenu (Strapi)
 
-Strapi comes with a full featured [Command Line Interface](https://docs.strapi.io/dev-docs/cli) (CLI) which lets you scaffold and manage your project in seconds.
+Strapi 5, avec une base Postgres. C'est ici que l'association saisit le contenu du site. Ce dossier ne contient que la configuration et la structure des contenus ; le contenu lui-même est dans la base et dans les médias, pas dans Git (voir « Sauvegarde quotidienne » du [README principal](../README.md)).
 
-### `develop`
+## Les contenus
 
-Start your Strapi application with autoReload enabled. [Learn more](https://docs.strapi.io/dev-docs/cli#strapi-develop)
+| Type | Contenu | Où il apparaît |
+|---|---|---|
+| **Événement** | titre, texte | Page d'accueil, du plus récent au plus ancien (ordre de création) |
+| **Page** | titre, adresse (« slug »), texte | Association, rucher école, bibliographie, mentions légales… |
+| **Ardoise (balade sonore)** | numéro, titre, texte de l'ardoise, transcription, fichier audio | `/balade-sonore/<numéro>` |
 
+Un contenu n'est visible sur le site qu'une fois **publié** (bouton *Publish*). Le site peut mettre jusqu'à une minute à refléter une modification.
+
+La structure des contenus (champs, types) est définie dans `src/api/*/content-types/*/schema.json`. L'interface de création de types est désactivée en production : on modifie la structure dans le code, pas dans l'administration.
+
+## Guide de l'éditeur
+
+### Un événement
+
+1. *Content Manager → Événement → Create new entry*.
+2. **titre** : s'affiche dans le bandeau noir (par exemple « Conférence de Rémi Luglia »).
+3. **contenu** : le texte de l'événement. Par convention, dans cet ordre :
+   - un **Titre** avec la date (« Samedi 11 octobre 2025, Luynes ») : grand titre noir ;
+   - un **Sous-titre** avec l'intitulé précis (en rouge) ;
+   - la ligne d'horaire et de lieu **en gras seul** (« 19h - Halle de Luynes ») : elle s'affiche en rouge ;
+   - le texte de présentation, éventuellement en italique, puis les paragraphes suivants.
+4. **Publish**.
+
+Les événements sont classés par date de création, du plus récent au plus ancien. Un événement modifié ne change pas de place.
+
+### Mise en forme du texte
+
+La barre d'outils propose : **Titre** et **Sous-titre**, gras, italique, liste à puces, liste numérotée, citation, lien, image. Le style (polices, couleurs, tailles) est géré par le site, pas par l'éditeur.
+
+- Pour un lien vers un **PDF**, ajoute-le seul dans son paragraphe : il est centré, comme « Version PDF » sur la page de l'association. Téléverse d'abord le PDF dans la médiathèque, puis lie-le.
+- Un paragraphe qui ne contient qu'un lien vers un fichier **MP3** s'affiche comme un lecteur audio.
+- Les titres reçoivent automatiquement une ancre (`#titre-de-la-section`), utile pour faire un sommaire avec des liens.
+
+### Les images
+
+Insère une image avec le bouton image (elle vient de la médiathèque). Un clic sur l'image ouvre ses réglages :
+
+- **alignement** : à gauche, au centre, à droite. À gauche ou à droite, le texte s'enroule autour de l'image sur le site ;
+- **taille** en pixels (ou poignée de redimensionnement à la souris) ;
+- **texte alternatif** : décris l'image pour les personnes qui ne la voient pas ;
+- **légende** : s'affiche sous l'image sur le site (elle n'apparaît pas dans l'éditeur).
+
+**Grille d'images** : des images **redimensionnées** (largeur fixée), placées **à la suite**, s'affichent en grille de deux colonnes (une colonne sur téléphone). Les images laissées à leur taille d'origine restent empilées. L'éditeur montre la même disposition.
+
+## Développer
+
+```bash
+docker compose up -d --build        # Strapi + Postgres, administration sur http://localhost:1337/admin
 ```
-npm run develop
-# or
-yarn develop
-```
 
-### `start`
+Le projet est configuré par `config/` : `plugins.ts` (éditeur de texte et son préréglage « association »), `middlewares.ts`, `server.ts` (adresse publique et proxy, via `PUBLIC_URL` et `IS_PROXIED`), `database.ts`. Les variables d'environnement se déclarent dans `.env` (modèle : `.env.example`).
 
-Start your Strapi application with autoReload disabled. [Learn more](https://docs.strapi.io/dev-docs/cli#strapi-start)
+Éditeur de texte : plugin [TipTap pour Strapi](https://market.strapi.io/plugins/@notum-cz-strapi-plugin-tiptap-editor) (licence MIT). Le contenu est stocké en JSON TipTap ; le site le convertit en HTML (`web/server/utils/tiptap.ts`).
 
-```
-npm run start
-# or
-yarn start
-```
-
-### `build`
-
-Build your admin panel. [Learn more](https://docs.strapi.io/dev-docs/cli#strapi-build)
-
-```
-npm run build
-# or
-yarn build
-```
-
-## ⚙️ Deployment
-
-Strapi gives you many possible deployment options for your project including [Strapi Cloud](https://cloud.strapi.io). Browse the [deployment section of the documentation](https://docs.strapi.io/dev-docs/deployment) to find the best solution for your use case.
-
-```
-yarn strapi deploy
-```
-
-## 📚 Learn more
-
-- [Resource center](https://strapi.io/resource-center) - Strapi resource center.
-- [Strapi documentation](https://docs.strapi.io) - Official Strapi documentation.
-- [Strapi tutorials](https://strapi.io/tutorials) - List of tutorials made by the core team and the community.
-- [Strapi blog](https://strapi.io/blog) - Official Strapi blog containing articles made by the Strapi team and the community.
-- [Changelog](https://strapi.io/changelog) - Find out about the Strapi product updates, new features and general improvements.
-
-Feel free to check out the [Strapi GitHub repository](https://github.com/strapi/strapi). Your feedback and contributions are welcome!
-
-## ✨ Community
-
-- [Discord](https://discord.strapi.io) - Come chat with the Strapi community including the core team.
-- [Forum](https://forum.strapi.io/) - Place to discuss, ask questions and find answers, show your Strapi project and get feedback or just talk with other Community members.
-- [Awesome Strapi](https://github.com/strapi/awesome-strapi) - A curated list of awesome things related to Strapi.
-
----
-
-<sub>🤫 Psst! [Strapi is hiring](https://strapi.io/careers).</sub>
+Les modifications du schéma ou de `config/` demandent de reconstruire l'image : `docker compose up -d --build`.
