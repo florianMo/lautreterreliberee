@@ -1,0 +1,171 @@
+// Mise en forme des contenus saisis dans Strapi (HTML généré à partir de l'éditeur TipTap).
+// Reprend l'apparence actuelle du site : polices, couleurs et tailles des pages d'origine.
+
+.contenu {
+  // Textes courants
+  p {
+    @apply text-base md:text-xl mb-4;
+  }
+
+  ul,
+  ol {
+    @apply text-base md:text-xl;
+
+    p {
+      @apply mb-2;
+    }
+  }
+
+  strong {
+    font-weight: 700;
+  }
+
+  // Titres : « Titre » (h2) et « Sous-titre » (h3) de l'éditeur
+  h2 {
+    @apply text-2xl md:text-4xl text-atl-red mb-4 mt-8;
+    font-family: 'Frankie', sans-serif;
+  }
+
+  h3 {
+    @apply text-xl md:text-2xl mb-3 mt-6;
+    font-family: 'Frankie', sans-serif;
+  }
+
+  // Le style global impose Inter à tous les éléments (y compris les liens) : un titre-lien doit aussi être en Frankie
+  h2 a,
+  h3 a {
+    font-family: 'Frankie', sans-serif;
+  }
+
+  // Un paragraphe qui ne contient qu'un lien vers un PDF (« Version PDF », « Source… ») est centré, comme sur le site d'origine
+  p:has(> a:only-child[href$='.pdf']) {
+    @apply text-center text-sm md:text-base;
+  }
+
+  // Citations (extraits de la bibliographie)
+  blockquote {
+    @apply text-sm my-2 py-2 px-4 bg-atl-black text-white;
+
+    p {
+      @apply text-sm mb-0 md:text-sm;
+    }
+
+    a {
+      color: white;
+      text-decoration: underline;
+    }
+  }
+
+  // Images : l'alignement choisi dans l'éditeur place l'image à côté du texte
+  figure.image {
+    @apply my-4;
+    max-width: 100%;
+
+    img {
+      max-width: 100%;
+      height: auto;
+    }
+
+    figcaption {
+      @apply text-center text-sm bg-gray-200;
+    }
+  }
+
+  figure.image-center {
+    @apply mx-auto mb-8;
+    width: fit-content;
+    clear: both;
+  }
+
+  figure.image-left {
+    float: left;
+    margin-right: 1rem;
+    margin-top: 0.25rem;
+  }
+
+  figure.image-right {
+    float: right;
+    margin-left: 1rem;
+    margin-top: 0.25rem;
+  }
+
+  // Grille d'images (images consécutives avec légende) : 2 colonnes, 1 sur petit écran
+  .images-grille {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1rem;
+
+    @media (min-width: 640px) {
+      grid-template-columns: repeat(2, 1fr);
+    }
+
+    @apply my-4;
+
+    figure.image {
+      @apply m-0;
+      width: auto;
+      float: none;
+
+      img {
+        width: 100%;
+      }
+    }
+  }
+
+  // Sur petit écran, les images flottantes passent en pleine largeur
+  @media (max-width: 640px) {
+    figure.image-left,
+    figure.image-right {
+      float: none;
+      margin: 1rem auto;
+      width: fit-content;
+    }
+  }
+
+  // L'article s'arrête proprement après une image flottante
+  &::after {
+    content: '';
+    display: block;
+    clear: both;
+  }
+}
+
+// Événements de la page d'accueil : date en grand, sous-titre rouge, horaire en gras, présentation en italique
+.contenu-evenement {
+  h2 {
+    @apply text-2xl md:text-6xl text-atl-black mt-8 mb-0;
+  }
+
+  h3 {
+    @apply text-2xl md:text-4xl text-atl-red mt-0 mb-0;
+  }
+
+  p {
+    @apply text-base lg:text-2xl;
+  }
+
+  p:has(> strong:only-child) {
+    @apply text-atl-red font-bold text-base md:text-2xl mb-0;
+  }
+
+  // Colonne de texte centrée comme dans la page d'origine
+  ul,
+  ol {
+    @apply lg:text-xl;
+  }
+}
+
+.contenu-page {
+  h2 {
+    @apply text-2xl md:text-4xl text-atl-red mb-4;
+  }
+}
+
+// Pages de bibliographie : titres de rubrique centrés et sombres, comme sur le site d'origine
+.contenu-bibliographie,
+.contenu-voyages-en-utopies-lecture-critique,
+.contenu-guillaume-davranche-la-greve-des-metallos-et-la-revolution {
+  h2 {
+    @apply text-atl-black text-center my-8;
+  }
+}

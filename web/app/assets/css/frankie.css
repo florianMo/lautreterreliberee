@@ -1,0 +1,7 @@
+@font-face {
+    font-family: 'Frankie';
+    src: url('../fonts/Frankie.woff2') format('woff2'), url('../fonts/Frankie.woff') format('woff');
+    font-weight: 500;
+    font-style: normal;
+    font-display: swap;
+}

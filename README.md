@@ -2,59 +2,59 @@
 
 Site de l'association « L'autre terre libérée » (Luynes) : programme des événements, balade sonore à la rencontre de Louis Rimbault, rucher école, bibliographie.
 
-Construit avec SvelteKit 3 (Svelte 5), Vite, Tailwind CSS et Sass. Le site est servi par Node grâce à `@sveltejs/adapter-node`.
+Le site se compose de trois services, lancés ensemble avec Docker Compose :
 
-## Développer
-
-Prérequis : Node.js 22.17 ou plus récent (testé avec Node 22 et 24).
-
-```bash
-npm ci
-npm run dev                # serveur de développement
-npm run dev -- --open      # idem, et ouvre un onglet
-```
-
-Le serveur de développement est réservé à la machine locale : ne l'expose pas sur Internet.
-
-## Vérifier et construire
-
-```bash
-npm run check              # types et accessibilité (svelte-check)
-npm run build              # version de production, générée dans build/
-npm run preview            # prévisualiser le build
-```
-
-Pour lancer le build tel qu'il tourne en production :
-
-```bash
-HOST=127.0.0.1 PORT=3000 node build/index.js
-```
-
-Le déploiement sur un serveur est décrit dans [DEPLOY.md](DEPLOY.md).
-
-## Organisation du dépôt
-
-| Chemin | Contenu |
+| Dossier | Rôle |
 |---|---|
-| `src/routes/(app)/` | Les pages du site (accueil, association, balade sonore, rucher, bibliographie, mentions légales…) |
-| `src/routes/(app)/data.ts` | Les textes des 8 ardoises de la balade sonore |
-| `src/lib/components/` | Composants Svelte réutilisables |
-| `src/lib/images/` | Images et PDF importés dans les pages (renommés avec un hash au build) |
-| `static/` | Fichiers servis tels quels : audio (`static/audio/`), favicons, images de la bibliographie |
+| [`web/`](web/README.md) | Site public : Nuxt 4 (Vue 3, Composition API) et Tailwind. Il lit son contenu dans Strapi. |
+| [`cms/`](cms/README.md) | Strapi 5 : interface d'administration où l'association saisit les événements, les pages et les ardoises de la balade sonore. |
+| base de données | Postgres 16, utilisée par Strapi. |
 
-## Modifier le contenu
+La navigation, le pied de page et la page d'itinéraire de la balade sonore sont du code (`web/`). Tout le reste du contenu se modifie dans l'administration, sans toucher au code.
 
-### Événements (page d'accueil)
+## Développer en local
 
-Les événements sont écrits directement en HTML dans `src/routes/(app)/+page.svelte`, du plus récent au plus ancien. Les PDF et les affiches se placent dans `src/lib/images/` et s'importent en tête du fichier.
+Prérequis : Docker avec Compose, Node.js 22.22 ou plus récent (24 recommandé).
 
-### Balade sonore
+```bash
+# 1. Strapi et sa base (admin sur http://localhost:1337/admin)
+cd cms
+docker compose up -d --build
 
-Les textes des ardoises sont dans `src/routes/(app)/data.ts` ; l'audio de l'ardoise `n` est le fichier `static/audio/n.mp3`.
+# 2. Le site (http://localhost:3000)
+cd ../web
+cp .env.example .env     # puis renseigner NUXT_STRAPI_TOKEN (jeton d'API Strapi en lecture seule)
+npm install
+npm run dev
+```
 
-Du balisage HTML est accepté dans les textes de `data.ts` :
+Au premier démarrage de Strapi, l'interface demande de créer le compte administrateur. Le jeton en lecture seule se crée dans *Réglages → Jetons d'API*.
 
-- Utiliser `’` (apostrophe typographique) pour les apostrophes.
-- `<i>mon texte en italique</i>` pour l'*italique*.
-- `<strong>mon texte en gras</strong>` pour le **gras**.
-- `<a href="adresse complète" target="_blank" rel="noopener noreferrer">texte du lien</a>` pour un [lien](https://lautreterreliberee.fr).
+## Déployer
+
+Voir [DEPLOY.md](DEPLOY.md) : installation sur un serveur, reverse proxy HTTPS, mises à jour et retour arrière.
+
+## Sauvegarde quotidienne
+
+Le contenu (textes, images, audio) est dans la base de données et dans le dossier des médias de Strapi, **pas dans Git** : il faut les sauvegarder. Le script `scripts/backup.sh` crée une copie compressée de la base et des médias, et ne garde que les plus récentes (14 par défaut).
+
+Pour la programmer chaque nuit à 3 h 30, sur le serveur, depuis le dossier du dépôt (celui qui contient `compose.yaml`) :
+
+```bash
+mkdir -p "$HOME/sauvegardes-lautreterreliberee"
+( crontab -l 2>/dev/null; echo "30 3 * * * cd $(pwd) && sh scripts/backup.sh $HOME/sauvegardes-lautreterreliberee 14 >> $HOME/sauvegardes-lautreterreliberee/sauvegarde.log 2>&1" ) | crontab -
+```
+
+Vérifier que la tâche est bien enregistrée (une seule ligne `backup.sh`) :
+
+```bash
+crontab -l
+```
+
+Pour lancer une sauvegarde tout de suite, à la main :
+
+```bash
+sh scripts/backup.sh "$HOME/sauvegardes-lautreterreliberee" 14
+```
+
+Les sauvegardes restent sur la machine qui héberge le site : pense à en copier régulièrement ailleurs (autre machine, disque externe), pour qu'une panne du disque ne les emporte pas avec le site. La restauration est décrite dans [DEPLOY.md](DEPLOY.md#restaurer-une-sauvegarde).

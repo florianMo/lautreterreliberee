@@ -1,43 +1,50 @@
 # Déploiement
 
-Le site est une application SvelteKit construite avec `@sveltejs/adapter-node`, empaquetée dans une image Docker. Le `Dockerfile` construit l'application (`npm run build`) puis ne conserve dans l'image finale que le dossier `build/` et les dépendances d'exécution. En production, un reverse proxy HTTPS (Apache ou nginx) se place devant le conteneur.
+Le site tourne dans trois conteneurs Docker, décrits par `compose.yaml` : le site (Nuxt), Strapi et sa base Postgres. Seuls le site et Strapi sont publiés, et uniquement sur `127.0.0.1` : un reverse proxy HTTPS (Apache ou nginx) les expose sur Internet.
 
-> Ce dépôt est public : n'y consigne ni identifiants, ni adresses ou noms de machines, ni détails d'infrastructure. Garde ces informations dans un endroit privé.
+```
+Internet ── Apache (HTTPS) ──┬─ lautreterreliberee.fr        → 127.0.0.1:3000  (site)
+                             └─ admin.lautreterreliberee.fr  → 127.0.0.1:1337  (Strapi : administration)
+```
+
+Le site lit son contenu dans Strapi par le réseau interne de Docker, avec un jeton d'API **en lecture seule**. Les images, PDF et fichiers audio restent stockés par Strapi et sont servis sous le domaine du site (`/uploads/…`).
 
 ## Prérequis
 
 - Docker avec le plugin Compose
-- Un reverse proxy HTTPS
+- Un reverse proxy HTTPS (les exemples ci-dessous sont pour Apache avec Certbot)
+- Deux noms DNS pointant vers le serveur : celui du site et celui de l'administration
 
-## Configuration
-
-| Variable | Rôle | Valeur par défaut |
-|---|---|---|
-| `WEB_PORT` | Port local sur lequel le conteneur est publié | `3000` |
-
-Le conteneur n'est publié que sur `127.0.0.1` : seul le reverse proxy, installé sur la même machine, peut l'atteindre. Il écoute en interne sur le port `3000` (`HOST=0.0.0.0`, `PORT=3000`, `NODE_ENV=production` sont définis dans l'image).
-
-Le site n'a pas de formulaire ni de secret : aucun fichier `.env` n'est nécessaire.
-
-## Installer et lancer
-
-Sur le serveur, clone le dépôt dans un dossier dédié, puis construis et lance le conteneur :
+## Installation
 
 ```bash
-git clone https://github.com/florianMo/lautreterreliberee.git <dossier>
-cd <dossier>
+git clone https://github.com/florianMo/lautreterreliberee.git
+cd lautreterreliberee
+cp .env.example .env
+```
+
+Dans `.env`, remplace **toutes** les valeurs `changeme` par des secrets générés (`openssl rand -base64 32` ; `APP_KEYS` en demande quatre, séparés par des virgules), puis renseigne `PUBLIC_URL` avec l'adresse HTTPS de l'administration. Le fichier `.env` ne doit jamais être commité ; limite ses droits : `chmod 600 .env`.
+
+Démarre la pile :
+
+```bash
 docker compose up -d --build
 ```
 
-Le dépôt est public : le clone ne demande aucun identifiant. L'utilisateur qui lance ces commandes doit pouvoir utiliser Docker (appartenir au groupe `docker`) et être propriétaire du dossier.
+La première construction est longue sur une petite machine (compilation de l'interface d'administration de Strapi). Ensuite :
 
-Le conteneur redémarre automatiquement (`restart: unless-stopped`) tant que Docker est lancé au démarrage de la machine.
+1. Configure le reverse proxy (section suivante) pour que l'administration soit joignable.
+2. Ouvre l'administration et crée le compte administrateur.
+3. Dans *Réglages → Jetons d'API*, crée un jeton de type **Lecture seule** (durée illimitée) et copie-le dans `.env`, à la ligne `STRAPI_READ_TOKEN=`.
+4. Applique-le : `docker compose up -d`.
 
-Vérification locale : `curl -I http://127.0.0.1:3000/` doit répondre `200`, et `docker compose ps` doit indiquer `healthy`.
+Vérification locale : `curl -I http://127.0.0.1:3000/` doit répondre `200` et `docker compose ps` doit indiquer `healthy` pour le site.
 
 ## Reverse proxy (exemple Apache)
 
 Modules nécessaires : `proxy`, `proxy_http`, `ssl`, `rewrite`, `headers`.
+
+Site public :
 
 ```apache
 <VirtualHost *:443>
@@ -54,51 +61,88 @@ Modules nécessaires : `proxy`, `proxy_http`, `ssl`, `rewrite`, `headers`.
 </VirtualHost>
 ```
 
-Ajoute un vhost sur le port 80 qui redirige vers HTTPS. Active le vhost HTTPS seulement après l'obtention du certificat.
+Administration de Strapi (le délai long permet l'envoi de fichiers audio volumineux) :
 
-## Publier une modification
+```apache
+<VirtualHost *:80>
+  ServerName admin.example.org
 
-Le déploiement se fait en deux temps : le code passe par GitHub, puis le serveur le récupère.
+  ProxyPreserveHost On
+  RequestHeader set X-Forwarded-Proto "https"
+  ProxyTimeout 600
+  ProxyPass / http://127.0.0.1:1337/
+  ProxyPassReverse / http://127.0.0.1:1337/
+</VirtualHost>
+```
 
-1. **Sur ta machine** : travaille sur une branche, vérifie avec `npm run check` et `npm run build`, puis ouvre une pull request vers `main` et fusionne-la.
-2. **Sur le serveur** : mets à jour le site avec la commande ci-dessous.
+Active ce vhost, puis demande le certificat, qui crée le vhost HTTPS et la redirection :
+
+```bash
+sudo a2ensite admin_example_org
+sudo apache2ctl configtest && sudo systemctl reload apache2
+sudo certbot --apache -d admin.example.org --redirect
+```
+
+L'en-tête `X-Forwarded-Proto` est indispensable : sans lui, la connexion à l'administration échoue (cookies sécurisés).
 
 ## Mettre à jour le site
 
-Sur le serveur, depuis le dossier du dépôt :
+Le code passe par GitHub : travaille sur une branche, ouvre une pull request vers `main`, fusionne-la, puis sur le serveur :
 
 ```bash
+cd <dossier du dépôt>
 git pull --ff-only
 docker compose up -d --build
 ```
 
-Ou en une seule ligne :
+- `--ff-only` refuse la mise à jour si l'historique local a divergé de GitHub. Ne modifie pas les fichiers à la main sur le serveur.
+- Compose ne reconstruit et ne relance que les services dont le code ou la configuration a changé. Une modification du site seul ne relance pas Strapi, et la coupure se limite à quelques secondes.
+- Si tu modifies `.env`, Compose recrée aussi Strapi.
+
+Vérification : `docker compose ps` (tout `Up`, base et site `healthy`) puis `curl -I https://<ton site>/`.
+
+Pour libérer l'espace des anciennes images après plusieurs mises à jour : `docker image prune`.
+
+> N'utilise pas `docker system prune` ni `docker volume prune` sur un serveur qui héberge d'autres conteneurs : ils suppriment aussi des données qui ne concernent pas ce site. Et n'utilise jamais `docker compose down -v` ici : l'option `-v` supprime la base de données et les médias.
+
+## Le contenu et le cache
+
+Le site garde en cache le contenu pendant une minute. Une modification publiée dans l'administration apparaît donc au plus une minute plus tard. Si Strapi est indisponible, le site continue de servir la dernière version en cache des pages **déjà consultées** (jusqu'à 24 heures) ; une page jamais consultée depuis le démarrage du site répond alors « Contenu momentanément indisponible » (erreur 502). Ce cache est en mémoire : il est perdu quand le conteneur du site redémarre.
+
+## Sauvegarde
+
+Voir la section « Sauvegarde quotidienne » du [README](README.md) pour la programmer. Ce qu'il faut sauvegarder : la base Postgres, le volume des médias (`uploads`) et le fichier `.env` (à conserver en lieu sûr, hors du serveur : sans lui, les jetons et les sessions de l'administration doivent être recréés).
+
+## Restaurer une sauvegarde
+
+Pour restaurer sur une pile vide (nouveau serveur par exemple), après `docker compose up -d --build` :
 
 ```bash
-cd <dossier> && git pull --ff-only && docker compose up -d --build
+SAUVEGARDES="$HOME/sauvegardes-lautreterreliberee"
+BASE=$(ls -t "$SAUVEGARDES"/base-*.sql.gz | head -1)
+MEDIAS=$(ls -t "$SAUVEGARDES"/medias-*.tar.gz | head -1)
+
+docker compose stop cms
+
+# Base de données
+gunzip -c "$BASE" | docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -q'
+
+# Médias
+docker compose up -d cms
+gunzip -c "$MEDIAS" | docker compose exec -T -u root cms sh -c \
+  'tar -C /opt/app/public -xf - && chown -R node:node /opt/app/public/uploads'
 ```
 
-- `git pull --ff-only` refuse la mise à jour si l'historique local a divergé de GitHub, au lieu de créer un commit de fusion. Si elle échoue, ne modifie pas les fichiers à la main sur le serveur : repère la différence avec `git status`.
-- `docker compose up -d --build` reconstruit l'image sur le serveur puis remplace le conteneur. Le site reste servi par l'ancienne version pendant le build, et la coupure se limite à quelques secondes au remplacement. Si rien n'a changé, Compose ne recrée pas le conteneur.
-
-Vérifie ensuite que le site répond :
+Si les secrets de `.env` sont différents de ceux de la pile d'origine, les jetons d'API enregistrés dans la sauvegarde ne sont plus valides : supprime-les puis recrée le jeton en lecture seule du site (étape 3 de l'installation) :
 
 ```bash
-docker compose ps                     # le conteneur doit être « healthy »
-curl -I http://127.0.0.1:3000/        # doit répondre 200
+docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+  -c "DELETE FROM strapi_api_token_permissions_token_lnk; DELETE FROM strapi_api_tokens;"'
 ```
-
-Pour libérer l'espace des anciennes images après plusieurs mises à jour :
-
-```bash
-docker image prune
-```
-
-> N'utilise pas `docker system prune` ni `docker volume prune` sur un serveur qui héberge d'autres conteneurs : ils suppriment aussi des données qui ne concernent pas ce site.
 
 ## Retour arrière
 
-Pour revenir à une version précédente du site :
+Pour revenir à une version précédente du code :
 
 ```bash
 git log --oneline -5                  # repérer le commit à restaurer
@@ -106,18 +150,17 @@ git checkout <commit>
 docker compose up -d --build
 ```
 
-Pour revenir ensuite à la dernière version :
+Puis, pour revenir à la dernière version : `git switch main && git pull --ff-only && docker compose up -d --build`. Le contenu (base et médias) n'est pas concerné par un retour arrière du code.
+
+## Dépannage
 
 ```bash
-git switch main
-git pull --ff-only
-docker compose up -d --build
-```
-
-## Logs et dépannage
-
-```bash
-docker compose logs -f web            # suivre les logs
-docker compose ps                     # état et santé du conteneur
+docker compose ps                     # état et santé des conteneurs
+docker compose logs -f web            # journal du site
+docker compose logs -f cms            # journal de Strapi
 docker compose restart web            # redémarrer sans reconstruire
 ```
+
+- **Le site répond « 502 » ou « Contenu momentanément indisponible »** : Strapi est arrêté ou le jeton est invalide. Vérifie `docker compose ps` et la ligne `STRAPI_READ_TOKEN` de `.env`.
+- **Impossible de se connecter à l'administration** : vérifie `PUBLIC_URL` dans `.env` et l'en-tête `X-Forwarded-Proto` du reverse proxy.
+- **Une modification n'apparaît pas sur le site** : elle n'est pas publiée (bouton *Publish*), ou le cache d'une minute n'a pas expiré.
