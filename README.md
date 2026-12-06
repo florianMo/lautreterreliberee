@@ -38,27 +38,6 @@ Le contenu se modifie dans l'administration, sans toucher au code : voir le [mod
 
 Voir [DEPLOY.md](DEPLOY.md) : installation sur un serveur, reverse proxy HTTPS, mises à jour et retour arrière.
 
-## Sauvegarde quotidienne
+## Sauvegarde
 
-Le contenu (textes, images, audio) est dans la base de données et dans le dossier des médias de Strapi, **pas dans Git** : il faut les sauvegarder. Le script `scripts/backup.sh` crée une copie compressée de la base et des médias, et ne garde que les plus récentes (14 par défaut).
-
-Pour la programmer chaque nuit à 3 h 30, sur le serveur, depuis le dossier du dépôt (celui qui contient `compose.yaml`) :
-
-```bash
-mkdir -p "$HOME/sauvegardes-lautreterreliberee"
-( crontab -l 2>/dev/null; echo "30 3 * * * cd $(pwd) && sh scripts/backup.sh $HOME/sauvegardes-lautreterreliberee 14 >> $HOME/sauvegardes-lautreterreliberee/sauvegarde.log 2>&1" ) | crontab -
-```
-
-Vérifier que la tâche est bien enregistrée (une seule ligne `backup.sh`) :
-
-```bash
-crontab -l
-```
-
-Pour lancer une sauvegarde tout de suite, à la main :
-
-```bash
-sh scripts/backup.sh "$HOME/sauvegardes-lautreterreliberee" 14
-```
-
-Les sauvegardes restent sur la machine qui héberge le site : pense à en copier régulièrement ailleurs (autre machine, disque externe), pour qu'une panne du disque ne les emporte pas avec le site. La restauration est décrite dans [DEPLOY.md](DEPLOY.md#restaurer-une-sauvegarde).
+Le contenu (textes, images, audio) est dans la base de données et dans le dossier des médias de Strapi, **pas dans Git** : il faut les sauvegarder. La sauvegarde se fait sur le serveur, chaque nuit, avec le reste de ce qu'il héberge ; elle est décrite dans [DEPLOY.md](DEPLOY.md#sauvegarde), avec la restauration.

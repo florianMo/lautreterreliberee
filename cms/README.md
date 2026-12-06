@@ -1,6 +1,6 @@
 # Administration du contenu (Strapi)
 
-Strapi 5, avec une base Postgres. C'est ici que l'association saisit le contenu du site. Ce dossier ne contient que la configuration et la structure des contenus ; le contenu lui-même est dans la base et dans les médias, pas dans Git (voir « Sauvegarde quotidienne » du [README principal](../README.md)).
+Strapi 5, avec une base Postgres. C'est ici que l'association saisit le contenu du site. Ce dossier ne contient que la configuration et la structure des contenus ; le contenu lui-même est dans la base et dans les médias, pas dans Git (voir « Sauvegarde » dans [DEPLOY.md](../DEPLOY.md#sauvegarde)).
 
 ## Les contenus
 

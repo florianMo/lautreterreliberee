@@ -139,31 +139,49 @@ Le site garde en cache le contenu pendant une minute. Une modification publiée 
 
 ## Sauvegarde
 
-Voir la section « Sauvegarde quotidienne » du [README](README.md) pour la programmer. Ce qu'il faut sauvegarder : la base Postgres, le volume des médias (`uploads`) et le fichier `.env`.
+Ce qu'il faut sauvegarder : la base Postgres, le volume des médias (`uploads`) et le fichier `.env`.
 
-> Le script `scripts/backup.sh` sauvegarde la base et les médias, **mais pas le fichier `.env`**, qui contient les secrets et n'est pas dans Git. Garde-en une copie dans un gestionnaire de mots de passe, hors du serveur : sans lui, il faut régénérer tous les secrets, recréer le jeton du site, et les éditeurs doivent se reconnecter.
+Sur le serveur de l'association, une tâche nocturne (`/etc/cron.d/sauvegarde-serveur`, 3 h 15) lance `/usr/local/sbin/sauvegarde-serveur.sh`. Ce script, qui n'est pas dans ce dépôt, sauvegarde avec [restic](https://restic.net) tout ce que le serveur héberge : Nextcloud, le blog, la page statique, la configuration Apache et ce site (dump de la base `strapi.sql.gz`, volume des médias, `/srv/atl` avec son `.env`). Les données sont chiffrées avant l'envoi et déposées dans le dossier `Sauvegardes-serveur/restic` de kDrive, via `rclone`. On garde 7 sauvegardes quotidiennes, 5 hebdomadaires et 12 mensuelles. Le journal est dans `/var/log/sauvegarde-serveur.log`.
+
+Pour regarder les sauvegardes disponibles :
+
+```bash
+sudo restic -r rclone:kdrive:Sauvegardes-serveur/restic --password-file /root/.restic-password snapshots
+```
+
+> Le fichier `.env` est dans la sauvegarde, mais celle-ci est chiffrée avec le mot de passe de `/root/.restic-password`, qui n'est sauvegardé nulle part ailleurs. **Garde ce mot de passe dans un gestionnaire de mots de passe, hors du serveur** : sans lui, la sauvegarde est illisible. Sans `.env`, il faut régénérer tous les secrets, recréer le jeton du site, et les éditeurs doivent se reconnecter.
 
 ## Restaurer une sauvegarde
 
-Pour restaurer sur une pile vide (nouveau serveur par exemple), après `docker compose up -d --build` :
+Pour restaurer sur une pile vide (nouveau serveur par exemple), après `docker compose up -d --build`. D'abord, sortir de restic la base et les médias de la dernière sauvegarde :
 
 ```bash
-SAUVEGARDES="$HOME/sauvegardes-lautreterreliberee"
-BASE=$(ls -t "$SAUVEGARDES"/base-*.sql.gz | head -1)
-MEDIAS=$(ls -t "$SAUVEGARDES"/medias-*.tar.gz | head -1)
+RESTAURATION=$(mktemp -d)
+sudo restic -r rclone:kdrive:Sauvegardes-serveur/restic --password-file /root/.restic-password \
+  restore latest --target "$RESTAURATION" \
+  --include /var/backups/serveur/strapi.sql.gz \
+  --include /var/lib/docker/volumes/atl_uploads/_data
+```
 
+Puis les remettre dans la pile :
+
+```bash
 docker compose stop cms
 
 # Base de données
-gunzip -c "$BASE" | docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -q'
+sudo gunzip -c "$RESTAURATION/var/backups/serveur/strapi.sql.gz" \
+  | docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -q'
 
 # Médias
 docker compose up -d cms
-gunzip -c "$MEDIAS" | docker compose exec -T -u root cms sh -c \
-  'tar -C /opt/app/public -xf - && chown -R node:node /opt/app/public/uploads'
+sudo tar -C "$RESTAURATION/var/lib/docker/volumes/atl_uploads/_data" -cf - . \
+  | docker compose exec -T -u root cms sh -c \
+    'tar -C /opt/app/public/uploads -xf - && chown -R node:node /opt/app/public/uploads'
+
+sudo rm -rf "$RESTAURATION"
 ```
 
-Si les secrets de `.env` sont différents de ceux de la pile d'origine, les jetons d'API enregistrés dans la sauvegarde ne sont plus valides : supprime-les puis recrée le jeton en lecture seule du site (étape 3 de l'installation) :
+Le `.env` se restaure de la même façon (`--include /srv/atl/.env`). Si les secrets de `.env` sont différents de ceux de la pile d'origine, les jetons d'API enregistrés dans la sauvegarde ne sont plus valides : supprime-les puis recrée le jeton en lecture seule du site (étape 3 de l'installation) :
 
 ```bash
 docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
